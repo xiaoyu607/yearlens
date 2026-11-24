@@ -39,6 +39,25 @@ class YearLensTests(unittest.TestCase):
         self.input.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
         return parse_export(self.input, year, zone, mode, exclude)
 
+    def test_extreme_integer_timestamp_is_reported_as_undated(self):
+        for index, value in enumerate((10**400, -(10**400))):
+            with self.subTest(value_sign=index):
+                item = conversation({"x": message("x", "synthetic", date=value)}, "x")
+                self.input.write_text(json.dumps([item]), encoding="utf-8")
+                original = self.input.read_bytes()
+                output = self.folder / f"overflow-{index}"
+                result = subprocess.run([
+                    sys.executable, str(ROOT / "yearlens/scripts/yearlens.py"),
+                    str(self.input), "--year", "2025", "--output", str(output)
+                ], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                audit = json.loads((output / "audit.json").read_text())
+                stats = json.loads((output / "stats.json").read_text())
+                self.assertEqual(stats["totals"]["messages"], 0)
+                self.assertEqual(audit["counts"]["undated_messages"], 1)
+                self.assertIn("missing_or_invalid_timestamp", [w["code"] for w in audit["warnings"]])
+                self.assertEqual(self.input.read_bytes(), original)
+
     def test_cli_rejects_invalid_content_type_without_traceback(self):
         for index, content_type in enumerate(([], {}, 123)):
             for parts in ([], ["纯虚构内容"]):

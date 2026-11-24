@@ -16,6 +16,8 @@ def timestamp(value):
         return None
     try:
         number = float(value)
+    except OverflowError:
+        return None
     except (TypeError, ValueError):
         try:
             date = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
