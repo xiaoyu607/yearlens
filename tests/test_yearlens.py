@@ -78,6 +78,24 @@ class YearLensTests(unittest.TestCase):
                     self.assertFalse(output.exists())
                     self.assertEqual(self.input.read_bytes(), before)
 
+    def test_cli_rejects_falsy_nonobject_content(self):
+        for index, content in enumerate(([], "", False, 0)):
+            with self.subTest(content=content):
+                item = conversation({"x": message("x", "synthetic")}, "x")
+                item["mapping"]["x"]["message"]["content"] = content
+                self.input.write_text(json.dumps([item]), encoding="utf-8")
+                before = self.input.read_bytes()
+                output = self.folder / f"bad-content-{index}"
+                result = subprocess.run([
+                    sys.executable, str(ROOT / "yearlens/scripts/yearlens.py"),
+                    str(self.input), "--year", "2025", "--output", str(output)
+                ], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("invalid content", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(output.exists())
+                self.assertEqual(self.input.read_bytes(), before)
+
     def test_year_is_per_message_in_selected_timezone(self):
         data = [conversation({
             "old": message("old", "旧年", "2024-12-31T17:30:00Z"),

@@ -150,7 +150,9 @@ def parse_export(path, year, timezone_name="UTC", branches="current", exclude=()
             if local.year != year:
                 counts["outside_year_messages"] += 1
                 continue
-            content = message.get("content") or {}
+            content = message.get("content")
+            if content is None:
+                content = {}
             if not isinstance(content, dict):
                 raise ValueError(f"Conversation {index}: invalid content at node {node_id}")
             content_type = content.get("content_type")
