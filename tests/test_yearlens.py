@@ -78,6 +78,25 @@ class YearLensTests(unittest.TestCase):
                     self.assertFalse(output.exists())
                     self.assertEqual(self.input.read_bytes(), before)
 
+    def test_cli_rejects_falsy_nonobject_author_and_metadata(self):
+        for field in ("author", "metadata"):
+            for index, value in enumerate(([], "", False, 0)):
+                with self.subTest(field=field, value=value):
+                    item = conversation({"x": message("x", "synthetic")}, "x")
+                    item["mapping"]["x"]["message"][field] = value
+                    self.input.write_text(json.dumps([item]), encoding="utf-8")
+                    before = self.input.read_bytes()
+                    output = self.folder / f"bad-{field}-{index}"
+                    result = subprocess.run([
+                        sys.executable, str(ROOT / "yearlens/scripts/yearlens.py"),
+                        str(self.input), "--year", "2025", "--output", str(output)
+                    ], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(f"invalid {field}", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertEqual(self.input.read_bytes(), before)
+
     def test_cli_rejects_falsy_nonobject_content(self):
         for index, content in enumerate(([], "", False, 0)):
             with self.subTest(content=content):

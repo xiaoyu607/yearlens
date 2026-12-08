@@ -115,14 +115,18 @@ def parse_export(path, year, timezone_name="UTC", branches="current", exclude=()
                 counts["duplicate_messages"] += 1
                 continue
             seen[key] = fingerprint
-            author = message.get("author") or {}
+            author = message.get("author")
+            if author is None:
+                author = {}
             if not isinstance(author, dict):
                 raise ValueError(f"Conversation {index}: invalid author at node {node_id}")
             role = author.get("role")
             if not isinstance(role, str) or role not in {"user", "assistant"}:
                 counts["excluded_roles"] += 1
                 continue
-            metadata = message.get("metadata") or {}
+            metadata = message.get("metadata")
+            if metadata is None:
+                metadata = {}
             if not isinstance(metadata, dict):
                 raise ValueError(f"Conversation {index}: invalid metadata at node {node_id}")
             if metadata.get("is_visually_hidden_from_conversation") is True or message.get("channel") == "analysis":
