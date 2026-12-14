@@ -78,6 +78,24 @@ class YearLensTests(unittest.TestCase):
                     self.assertFalse(output.exists())
                     self.assertEqual(self.input.read_bytes(), before)
 
+    def test_duplicate_json_keys_fail_without_exposing_key_or_creating_output(self):
+        for index, raw in enumerate((
+            '{"private_key": 1, "private_key": 2}',
+            '[{"id":"fiction","current_node":"n","mapping":{"n":{"parent":null,"message":{"id":"n","author":{"role":"user"},"create_time":"2025-01-01T00:00:00Z","content":{"parts":["first"],"parts":["second"]}}}}}]',
+        )):
+            with self.subTest(index=index):
+                self.input.write_text(raw, encoding="utf-8")
+                original = self.input.read_bytes()
+                output = self.folder / f"duplicate-{index}"
+                result = subprocess.run([sys.executable, str(ROOT / "yearlens/scripts/yearlens.py"),
+                    str(self.input), "--year", "2025", "--output", str(output)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("Duplicate JSON object key", result.stderr)
+                self.assertNotIn("private_key", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(output.exists())
+                self.assertEqual(self.input.read_bytes(), original)
+
     def test_cli_rejects_falsy_nonobject_author_and_metadata(self):
         for field in ("author", "metadata"):
             for index, value in enumerate(([], "", False, 0)):

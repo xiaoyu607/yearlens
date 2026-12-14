@@ -58,6 +58,15 @@ def select_nodes(conversation, mapping, mode, warn):
     return list(reversed(selected))
 
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key; check input file")
+        result[key] = value
+    return result
+
+
 def parse_export(path, year, timezone_name="UTC", branches="current", exclude=()):
     if not 1 <= year <= 9999:
         raise ValueError("year must be between 1 and 9999")
@@ -65,7 +74,7 @@ def parse_export(path, year, timezone_name="UTC", branches="current", exclude=()
         raise ValueError("branches must be current or all")
     zone = ZoneInfo(timezone_name)
     raw = Path(path).read_bytes()
-    data = json.loads(raw.decode("utf-8-sig"))
+    data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_json_object)
     conversations = data.get("conversations") if isinstance(data, dict) else data
     if not isinstance(conversations, list):
         raise ValueError("Expected a conversation array or {'conversations': [...]} export")
