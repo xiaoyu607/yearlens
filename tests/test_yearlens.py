@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "yearlens" / "scripts"))
@@ -38,6 +39,21 @@ class YearLensTests(unittest.TestCase):
     def parse(self, records, year=2025, zone="UTC", mode="current", exclude=()):
         self.input.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
         return parse_export(self.input, year, zone, mode, exclude)
+
+    def test_deep_json_is_rejected_without_traceback_or_output(self):
+        self.input.write_text("[" * 1200 + "]" * 1200, encoding="utf-8")
+        before = self.input.read_bytes()
+        output = self.folder / "deep-output"
+        result = subprocess.run([sys.executable, str(ROOT / "yearlens/scripts/yearlens.py"),
+            str(self.input), "--year", "2025", "--output", str(output)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(output.exists())
+        self.assertEqual(self.input.read_bytes(), before)
+        with patch("parse_chat.json.loads", side_effect=RecursionError("private synthetic content")):
+            with self.assertRaisesRegex(ValueError, "Input JSON nesting exceeds the parser limit") as err:
+                parse_export(self.input, 2025)
+        self.assertNotIn("private synthetic content", str(err.exception))
 
     def test_extreme_integer_timestamp_is_reported_as_undated(self):
         for index, value in enumerate((10**400, -(10**400))):

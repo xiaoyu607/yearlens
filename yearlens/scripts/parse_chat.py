@@ -74,7 +74,10 @@ def parse_export(path, year, timezone_name="UTC", branches="current", exclude=()
         raise ValueError("branches must be current or all")
     zone = ZoneInfo(timezone_name)
     raw = Path(path).read_bytes()
-    data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_json_object)
+    try:
+        data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_json_object)
+    except RecursionError:
+        raise ValueError("Input JSON nesting exceeds the parser limit") from None
     conversations = data.get("conversations") if isinstance(data, dict) else data
     if not isinstance(conversations, list):
         raise ValueError("Expected a conversation array or {'conversations': [...]} export")
