@@ -6,6 +6,8 @@
 
 输入 JSON 对象中的重复键会被拒绝，不会静默选择其中一个值；错误提示不回显键名。
 
+输入 JSON 中无法编码为 UTF-8 的孤立 Unicode 代理码位会在生成报告前被拒绝，错误提示不回显输入内容；这项检查包括未选中字段。
+
 仅 `message.author.role` 为 user/assistant 的可见消息进入统计，系统/工具/其他角色计入诊断后排除。仅抽取 `content.parts` 的字符串，按原顺序用换行拼接为 normalized 文本；拼接换行不一定存在于任一单独片段中。不将附件字典或图片标识转成用户文本。无文本的消息计入消息数，但没有月度原文线索。附件内容不读取，语音有字符串转录时按文本处理。
 
 隐藏消息（metadata.is_visually_hidden_from_conversation=true）、助手 analysis 通道、助手发给工具的调用（recipient 既不是 all 也不是空）、未完成的助手消息（存在非 finished_successfully 的 status）排除。字符数为提取文本的 Python len，包括空白和标点；不是中文词数、字数或 token 估计。

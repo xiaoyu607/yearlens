@@ -78,6 +78,19 @@ def parse_export(path, year, timezone_name="UTC", branches="current", exclude=()
         data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_json_object)
     except RecursionError:
         raise ValueError("Input JSON nesting exceeds the parser limit") from None
+    # JSON escapes can represent lone surrogates, which cannot be written as UTF-8.
+    # Validate before creating any report files, without echoing private content.
+    pending = [data]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+                raise ValueError("Input JSON contains an invalid Unicode surrogate")
+        elif isinstance(value, dict):
+            pending.extend(value.keys())
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
     conversations = data.get("conversations") if isinstance(data, dict) else data
     if not isinstance(conversations, list):
         raise ValueError("Expected a conversation array or {'conversations': [...]} export")

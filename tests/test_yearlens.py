@@ -40,6 +40,33 @@ class YearLensTests(unittest.TestCase):
         self.input.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
         return parse_export(self.input, year, zone, mode, exclude)
 
+    def test_unpaired_surrogates_rejected_before_output(self):
+        for index, location in enumerate(("text", "title", "key")):
+            with self.subTest(location=location):
+                item = conversation({"x": message("x", "synthetic")}, "x")
+                if location == "text":
+                    item["mapping"]["x"]["message"]["content"]["parts"] = ["secret\ud800"]
+                elif location == "title":
+                    item["title"] = "secret\udfff"
+                else:
+                    item["secret\ud800"] = "synthetic"
+                self.input.write_text(json.dumps([item], ensure_ascii=True), encoding="utf-8")
+                before = self.input.read_bytes()
+                output = self.folder / f"invalid-unicode-{index}"
+                result = subprocess.run([sys.executable, str(ROOT / "yearlens/scripts/yearlens.py"),
+                    str(self.input), "--year", "2025", "--output", str(output)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("Input JSON contains an invalid Unicode surrogate", result.stderr)
+                self.assertNotIn("secret", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(output.exists())
+                self.assertEqual(self.input.read_bytes(), before)
+
+        item = conversation({"x": message("x", "synthetic \U0001f642")}, "x")
+        self.input.write_text(json.dumps([item], ensure_ascii=True), encoding="utf-8")
+        normalized, _ = parse_export(self.input, 2025)
+        self.assertEqual(normalized["messages"][0]["text"], "synthetic \U0001f642")
+
     def test_deep_json_is_rejected_without_traceback_or_output(self):
         self.input.write_text("[" * 1200 + "]" * 1200, encoding="utf-8")
         before = self.input.read_bytes()
