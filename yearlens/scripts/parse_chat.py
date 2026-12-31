@@ -5,10 +5,13 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from common import write_private
+
+LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
 def timestamp(value):
@@ -84,7 +87,7 @@ def parse_export(path, year, timezone_name="UTC", branches="current", exclude=()
     while pending:
         value = pending.pop()
         if isinstance(value, str):
-            if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+            if LONE_SURROGATE.search(value):
                 raise ValueError("Input JSON contains an invalid Unicode surrogate")
         elif isinstance(value, dict):
             pending.extend(value.keys())
